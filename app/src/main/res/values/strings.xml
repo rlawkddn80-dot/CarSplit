@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">카분할</string>
+    <string name="launcher_run_name">카분할 실행</string>
+    <string name="launcher_settings_name">카분할 설정</string>
+    <string name="accessibility_service_label">카분할 자동 비율/분할 도우미</string>
+    <string name="accessibility_service_desc">분할 화면 실행 시 화면 경계선을 2:1 비율로 자동 조절하고, 일부 기기에서 강제 분할 화면을 실행하기 위해 사용됩니다.</string>
+</resources>

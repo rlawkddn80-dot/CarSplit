@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.CarSplit">
+
+        <!-- 1. 메인 실행기: 오토스타트 플러스에서 실행할 앱 -->
+        <activity
+            android:name=".LaunchActivity"
+            android:exported="true"
+            android:label="@string/launcher_run_name"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.CarSplit.Launcher">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 2. 설정 화면: 언제든 앱 목록에서 열어 좌/우 앱 및 비율 변경 -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_settings_launcher"
+            android:label="@string/launcher_settings_name"
+            android:roundIcon="@mipmap/ic_settings_launcher"
+            android:resizeableActivity="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 3. 접근성 서비스: 자동 2:1 비율 드래그 및 강제 분할 지원 -->
+        <service
+            android:name=".SplitAccessibilityService"
+            android:exported="true"
+            android:label="@string/accessibility_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+    </application>
+</manifest>
