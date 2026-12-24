@@ -12,6 +12,9 @@ import androidx.appcompat.app.AppCompatActivity;
 public class LaunchActivity extends AppCompatActivity {
 
     public static final String EXTRA_FORCE_RUN = "extra_force_run";
+    public static final String EXTRA_LEFT_PKG = "extra_left_pkg";
+    public static final String EXTRA_RIGHT_PKG = "extra_right_pkg";
+    public static final String EXTRA_MODE_ID = "extra_mode_id";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean leftLaunched = false;
@@ -21,6 +24,7 @@ public class LaunchActivity extends AppCompatActivity {
     private int stepDelayMs;
     private boolean autoRatio;
     private int ratioPercent;
+    private int modeId;
 
     private final Runnable fallbackCheckRunnable = new Runnable() {
         @Override
@@ -32,7 +36,6 @@ public class LaunchActivity extends AppCompatActivity {
                 return;
             }
 
-            // If Android 13 native adjacent launch didn't enter split-screen:
             if (splitMode == Prefs.MODE_AUTO && SplitAccessibilityService.isRunning()) {
                 leftLaunched = true;
                 SplitAccessibilityService svc = SplitAccessibilityService.getInstance();
@@ -41,12 +44,11 @@ public class LaunchActivity extends AppCompatActivity {
                 }
                 finish();
             } else {
-                // Still launch left app (Navi) so user isn't stuck on empty screen
                 launchLeftInCurrentPane();
                 if (!SplitAccessibilityService.isRunning()) {
                     Toast.makeText(
                             LaunchActivity.this,
-                            "분할이 되지 않으면 '카분할 설정'에서 접근성 권한을 켜주세요.",
+                            "엣지 바 및 자동 분할을 쓰려면 설정 > 접근성에서 '카분할'을 켜주세요.",
                             Toast.LENGTH_LONG
                     ).show();
                 }
@@ -60,14 +62,24 @@ public class LaunchActivity extends AppCompatActivity {
         setContentView(R.layout.activity_launch);
 
         boolean forceRun = getIntent().getBooleanExtra(EXTRA_FORCE_RUN, false);
-        if (!forceRun && !Prefs.isConfigured(this)) {
+        boolean hasExplicitMode = getIntent().hasExtra(EXTRA_MODE_ID);
+        if (!forceRun && !hasExplicitMode && !Prefs.isConfigured(this)) {
             startActivity(new Intent(this, SettingsActivity.class));
             finish();
             return;
         }
 
-        leftPkg = Prefs.getLeftApp(this);
-        rightPkg = Prefs.getRightApp(this);
+        modeId = getIntent().getIntExtra(EXTRA_MODE_ID, EdgePanelController.MODE_NAV_MUSIC);
+        String overrideLeft = getIntent().getStringExtra(EXTRA_LEFT_PKG);
+        String overrideRight = getIntent().getStringExtra(EXTRA_RIGHT_PKG);
+
+        leftPkg = (overrideLeft != null && !overrideLeft.isEmpty())
+                ? overrideLeft
+                : Prefs.getLeftApp(this);
+        rightPkg = (overrideRight != null && !overrideRight.isEmpty())
+                ? overrideRight
+                : Prefs.getRightApp(this);
+
         splitMode = Prefs.getSplitMode(this);
         stepDelayMs = Prefs.getStepDelayMs(this);
         autoRatio = Prefs.isAutoRatioEnabled(this);
@@ -78,17 +90,23 @@ public class LaunchActivity extends AppCompatActivity {
         if (leftCheck == null || rightCheck == null) {
             Toast.makeText(
                     this,
-                    "선택된 앱을 찾을 수 없습니다. 카분할 설정에서 앱을 다시 선택해 주세요.",
+                    "선택된 앱을 찾을 수 없습니다.",
                     Toast.LENGTH_LONG
             ).show();
-            startActivity(new Intent(this, SettingsActivity.class));
+            if (!hasExplicitMode) {
+                startActivity(new Intent(this, SettingsActivity.class));
+            }
             finish();
             return;
         }
 
+        SplitAccessibilityService runningSvc = SplitAccessibilityService.getInstance();
+        if (runningSvc != null) {
+            runningSvc.onModeApplied(modeId);
+        }
+
         if (splitMode == Prefs.MODE_ACCESSIBILITY) {
-            SplitAccessibilityService svc = SplitAccessibilityService.getInstance();
-            if (svc == null) {
+            if (runningSvc == null) {
                 Toast.makeText(
                         this,
                         "접근성 강제 모드에는 접근성 권한이 필요합니다.",
@@ -98,14 +116,11 @@ public class LaunchActivity extends AppCompatActivity {
                 finish();
                 return;
             }
-            svc.runAccessibilitySplit(leftPkg, rightPkg, stepDelayMs, autoRatio, ratioPercent);
+            runningSvc.runAccessibilitySplit(leftPkg, rightPkg, stepDelayMs, autoRatio, ratioPercent);
             finish();
             return;
         }
 
-        // Mode AUTO or ADJACENT:
-        // Launch Right app with FLAG_ACTIVITY_LAUNCH_ADJACENT from this opaque Activity.
-        // On Android 12L/13 tablets, this splits the screen: [LaunchActivity (Left) | RightApp (Right)].
         handler.postDelayed(this::startAdjacentFlow, 150);
     }
 
@@ -124,7 +139,6 @@ public class LaunchActivity extends AppCompatActivity {
         );
         startActivity(rightIntent);
 
-        // Wait for multi-window callback or check after stepDelayMs
         handler.postDelayed(fallbackCheckRunnable, stepDelayMs);
     }
 
@@ -144,7 +158,6 @@ public class LaunchActivity extends AppCompatActivity {
 
         Intent leftIntent = getPackageManager().getLaunchIntentForPackage(leftPkg);
         if (leftIntent != null) {
-            // Do NOT add FLAG_ACTIVITY_LAUNCH_ADJACENT so it replaces the LEFT pane
             leftIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             startActivity(leftIntent);
         }
@@ -154,6 +167,14 @@ public class LaunchActivity extends AppCompatActivity {
             if (svc != null) {
                 svc.scheduleDividerDrag(ratioPercent, 1300);
             }
+        }
+
+        if (!SplitAccessibilityService.isRunning()) {
+            Toast.makeText(
+                    this,
+                    "엣지 바를 사용하려면 설정 > 접근성에서 '카분할'을 켜주세요.",
+                    Toast.LENGTH_LONG
+            ).show();
         }
 
         handler.postDelayed(this::finish, 250);
